@@ -1,0 +1,73 @@
+Integrating Codacy into your project automates static code analysis, security scanning (SAST), duplication checks, and code coverage tracking on every commit and pull request.
+
+1. Connect Your Repository to Codacy
+Log in to app.codacy.com using your Git provider (GitHub, GitLab, or Bitbucket).
+
+Click Add repository (or go to your Organization settings -> Repositories) and select the project you want to analyze.
+
+Codacy will automatically detect the languages in your codebase (e.g., Java, C/C++, JavaScript, Python) and run an initial analysis.
+
+2. Configure Rules & Ignored Paths (.codacy.yml)
+Create a .codacy.yml file in the root of your repository to customize which tools run and exclude generated files, build directories, or test mocks from lowering your code quality grade.
+---
+engines:
+  checkstyle:
+    enabled: true
+  pmd:
+    enabled: true
+  spotbugs:
+    enabled: true
+  semgrep:
+    enabled: true
+
+exclude_paths:
+  - "target/**"
+  - "build/**"
+  - "**/test-output/**"
+  - "**/*.md"
+
+3. Enforce Quality Gates on Pull Requests
+In the Codacy UI under your repository's Settings:
+
+Pull Requests: Enable Comment on pull requests and Status checks so Codacy posts inline review comments and blocks PRs if quality drops.
+
+Quality Gates: Set thresholds (e.g., 0 new security issues, no increase in code duplication, or minimum diff coverage of 80%).
+
+Git Provider Branch Protection: In GitHub/GitLab branch protection rules, mark the Codacy Static Code Analysis status check as Required before merging.
+
+4. Send Code Coverage Reports from CI (Optional)
+If you want Codacy to track test coverage (e.g., from JaCoCo in Java or gcov/lcov in C), upload the coverage report during your CI pipeline run using the Codacy Coverage Reporter.
+
+Copy your Project API Token from Codacy (Repository Settings -> Integrations -> Project API).
+
+Store it as a secret in your CI platform (e.g., CODACY_PROJECT_TOKEN in GitHub Actions).
+
+Add the upload step after your tests run:
+
+Example (GitHub Actions):
+.yaml
+
+- name: Run tests & generate coverage
+  run: mvn clean test jacoco:report
+
+- name: Upload coverage to Codacy
+  uses: codacy/codacy-coverage-reporter-action@v1
+  with:
+    project-token: ${{ secrets.CODACY_PROJECT_TOKEN }}
+    coverage-reports: target/site/jacoco/jacoco.xml
+5. Local IDE Integration (Catch Issues Before Pushing)
+Install the official Codacy extension in VS Code, IntelliJ IDEA, or Cursor and sign in with your Codacy account. The plugin syncs your repository's active Codacy ruleset locally so issues are highlighted while you type.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
