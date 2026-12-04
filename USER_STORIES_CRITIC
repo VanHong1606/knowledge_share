@@ -1,0 +1,66 @@
+USER STORIES ASSERTION: I applied a strict set of Testability, Traceability, and Quality criteria derived directly from standard Agile/ATDD practices and the specific rules outlined iN AGENT.md agent instructions.
+
+1. Criteria for "Ready for Test Case (TC) Design" (The Green Lights)
+A user story is only ready for automated TC design (Red specs) if it passes these checks:
+
+Deterministic (Testable) AC: The Acceptance Criteria must describe an observable, binary outcome (Pass/Fail).
+
+Why it passed: AC1 ("no consent option is already selected") is perfect. A test can easily check this state.
+
+No Assumed UI Text/Internals: The expected outcome must be derived from the AC, not guessed by the developer or QA.
+
+Why it passed partially: The ticket explicitly uses [placeholder] for text and versions and identifies that legal (OQ-12) must provide them. It doesn't hardcode fake text.
+
+Clear Data & Environment Setup: The tester must know how to set up the starting state.
+
+Why it passed: The ticket explicitly mentions "on test data" and outlines how the version change will be simulated via a "seed" (A-13.3).
+
+Explicit Time/Date Handling: Boundary conditions (like timezones) must be defined.
+
+Why it passed: A-13.5 explicitly dictates UTC storage and Hà Nội display formatting. This prevents the QA agent from failing the test due to environment timezone mismatches.
+
+2. Criteria for "Blocked / Not Ready" (The Red Lights)
+A ticket cannot proceed to full automated testing (and cannot be locked by the QA agent) if it has these flaws:
+
+Unresolved Legal/Business Logic Dependencies (OQ-12):
+
+Why it failed: AC4 requires legal review criteria that don't exist yet. The ticket wisely proposes making this a "manual review" rather than an automated test, but it remains a blocker for closing the story.
+
+Missing Paths in ACs (The "Decline" Gap):
+
+Why it failed: The UI (SCR-5.2) and the architecture show that a user can "Decline." However, AC2 only specifies what happens when the user gives consent (Accepts). If a requirement is missing from the AC, the QA agent cannot write a spec for it. (The QA correctly flagged this in Question 1).
+
+Untestable Preconditions (AC3):
+
+Why it failed: AC3 asks to test what happens when the consent text is replaced. But there is no admin UI or API in the story to do this. Unless the QA agent is given a specific script or seed to trigger this version change, it is untestable.
+
+3. Criteria for "Contradiction" (Internal Inconsistency)
+I looked for places where the ticket contradicts itself, which causes the QA agent to trigger CLARIFY MODE.
+
+Status vs. Reality:
+
+The flaw: The status is In Progress, but the label is proposed and the text says "not approved". You cannot write and lock test specs against an unapproved plan.
+
+Design vs. AC:
+
+The flaw: The design mentions a "Continue" button that is disabled until choices are made. But A-13.6 assumes Purpose 1 is mandatory. If Purpose 1 is mandatory, the AC must explicitly state what happens if the user declines it. (Flagged in Question 6).
+
+4. Criteria for "High Maturity" (The Good Points)
+I marked the ticket as having "high maturity" because it demonstrates extreme foresight, which is rare in Jira tickets.
+
+Explicit Assumption Tracking: The A-13 table is a gold standard. Instead of leaving the agent to guess (which the adlc-qa.md prompt forbids), the authors documented the assumptions, the logic they rest on, and the exact owner (Product Owner/Counsel) who must confirm them.
+
+Self-Awareness of Gaps: The QA comments (by Ha Tran) perfectly match the QA Agent's constraints. They correctly separated "What can be tested now" (AC1, AC2) from "What is blocked" (AC3, AC4).
+
+Workaround for Untestable ACs: Recognizing that AC4 (legal counsel criteria) cannot be automated, they proposed a manual checklist. This prevents the QA agent from trying to code a test for a legal document.
+
+Summary of the Scoring Logic
+If I were to score this ticket:
+
+UI/UX & Happy Path (AC1, AC2 Accept): Pass (Ready for TCs).
+
+Business Logic (AC2 Decline, A-13.6 Mandatory): Fail (Blocked by Questions 1 & 6).
+
+Environment/Data (AC3): Partial Pass (Blocked by needing a seed script).
+
+Legal/Non-functional (AC4): Fail (Blocked by OQ-12).
