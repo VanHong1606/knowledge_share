@@ -1,0 +1,79 @@
+ADLC examine
+
+If you have a pre-made Agentic Development Lifecycle (ADLC) for software and want to understand how it works, you need to ask questions that uncover its architecture, decision-making process, tool integrations, human-in-the-loop mechanisms, and safety guardrails.
+
+Here is a structured list of questions to ask, broken down by category:
+
+1. The Agent Architecture & Roles
+Agent Composition: How many agents are in this lifecycle, and what are their specific roles (e.g., Product Manager Agent, Coder Agent, QA Agent, Reviewer Agent)?
+
+Orchestration: Who or what is the "brain" (the orchestrator) that manages the workflow and hands off tasks from one agent to another?
+
+Context Management: How do the agents share context? Do they use a shared memory, a message bus (like Kafka), or a specific context window protocol?
+
+Model Selection: Which LLMs power these agents? Are different models used for different tasks (e.g., a reasoning model for architecture, a coding model for implementation)?
+
+2. The Lifecycle Phases (End-to-End)
+Requirements (PRD): How does an agent interpret human requirements? How does it handle ambiguous or conflicting requirements?
+
+Architecture & Design: How do the agents decide on the tech stack, database schema, or system design? Do they generate diagrams (e.g., Mermaid, PlantUML)?
+
+Implementation (Coding): How does the coding agent write code? Does it write code file-by-file, or generate whole repository structures at once? How does it handle legacy code?
+
+Testing & QA: How does the QA agent write tests? Does it run the tests in a sandbox environment? How does it handle failing tests (does it self-correct)?
+
+Deployment (CI/CD): Are the agents responsible for writing CI/CD pipelines (GitHub Actions, Jenkins)? Do they deploy automatically or wait for human approval?
+
+3. Human-in-the-Loop (HITL) & Governance
+Approval Gates: Where are the mandatory human checkpoints? (e.g., before merging code, before deploying to production, or after architecture design).
+
+Handling Feedback: If a human rejects an agent's code, how does the agent process that feedback? Does it learn for the next time, or just fix that specific instance?
+
+Escalation: What happens when an agent gets stuck in an infinite loop or cannot solve a problem? How does it alert the human?
+
+4. Tooling & Environment Integration
+Tool Access: What tools do the agents have access to? (e.g., GitHub/GitLab APIs, Jira, terminal execution, web search, database access).
+
+Sandboxing: How are the agents' code execution environments sandboxed to prevent them from breaking the host machine or leaking data?
+
+Version Control: How does the lifecycle manage Git? Do agents create branches, make commits, and open Pull Requests? How are merge conflicts handled?
+
+5. Code Quality, Security & Safety
+Quality Standards: How does the system ensure the generated code follows your team's coding standards and best practices (e.g., linting, formatting)?
+
+Security/Vulnerability Scanning: Does the lifecycle include a dedicated security agent, or does it integrate tools like Snyk or SonarQube to scan for vulnerabilities (SAST/DAST)?
+
+Hallucination Mitigation: How does the lifecycle prevent agents from hallucinating non-existent libraries, APIs, or logic? Does it use RAG (Retrieval-Augmented Generation) over your existing codebase?
+
+Data Privacy: How does the system prevent sensitive data (PII, API keys) from being sent to the external LLM providers?
+
+6. Observability, Metrics & Cost
+Logging & Tracing: How do you track what each agent is doing? Is there an observability dashboard (e.g., LangSmith, Arize, or custom logging) to view the prompts, responses, and tool calls?
+
+Metrics: How do you measure the success of the lifecycle? (e.g., cost per feature, time-to-deploy, bug rate, human intervention rate).
+
+Cost Management: How is token consumption tracked? Are there limits on how much an agent can spend to solve a single task?
+
+7. Maintenance & Evolution
+Updating the Agents: If you switch to a better LLM model, how easy is it to update the ADLC?
+
+Prompt Management: Are the prompts version-controlled? How do you test changes to an agent's prompt before deploying it to the main workflow?
+
+
+If I give this lifecycle a complex feature to build in my existing repository, walk me through exactly what happens at each step, and tell me where it is most likely to fail."
+
+This will force them to reveal the actual mechanics, bottlenecks, and realistic limitations of their system.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
