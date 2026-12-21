@@ -1,0 +1,145 @@
+API test techstacks:
+
+6 main API architecture styles:
+
+REST: resources over HTTP, usually JSON
+  What to test: status codes, JSON schema, headers, auth (OAuth/JWT), CRUD flows, pagination, error handling
+  Tools: Postman + Newman, REST Assured (Java), pytest + requests/httpx (Python), Playwright API testing, Karate
+  
+SOAP: XML messages with a strict WSDL contract, still common in banking and enterprise systems
+  What to test: queries and mutations, the schema, field-level permissions, very deep nested queries, and errors that come back with HTTP 200
+  Tools: Postman, Karate, Apollo/GraphQL Inspector for schema checks, and REST Assured or pytest sending GraphQL payloads
+  
+GraphQL: one endpoint where the client asks for exactly the fields it needs
+  What to test: proto contracts, streaming (unary, server, client, bidirectional), deadlines, status codes, performance
+  Tools: grpcurl, Postman (supports gRPC), ghz for load testing, Karate gRPC, and language-native clients with pytest or JUnit
+  
+gRPC: Protocol Buffers over HTTP/2, fast, used mostly between internal services
+WebSocket: a two-way, always-open connection for real-time data
+Webhook: the server calls your URL when an event happens
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> TECH STACK
+**Java 25**,
+**Gradle**, 
+**JUnit 6**,
+**REST Assured**,
+**AssertJ**,
+and **SLF4J / Logback**.
+Structured around an **API Client SDK in `src/main`** and **Lean Test Suites in `src/test`**.
+
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+The suite has two layers, and each tool has a clear job in one or both. All of this is based on reading the repo: build.gradle, src/main, src/test and the resource files.
+
+The two layers
+1. API client SDK (src/main/java/com/partior/api)
+What's in it:
+
+client/: BaseApiClient, AdminClient, BeagleClient + BeagleConnection, WorkflowManagerClient
+
+core/: assertions, auth, config, utils
+
+models/: about 35 DTOs and enums for Beagle and Admin
+
+Rule: Knows how to call an API. No test logic and no business assertions.
+
+2. Lean test suites (src/test/java/com/partior/api/tests)
+What's in it:
+
+admin/: 18 test classes + AdminTestBase, SharedSuAccount, SuAccounts
+
+beagle/: 2 classes + BeagleTestBase, RequestFactory
+
+wm/: placeholder
+
+Rule: States what to send and what to expect, one scenario per method.
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+What each tool does
+
+Java 25: the language and runtime. Gradle's toolchain pins it to 25 (build.gradle:14-15); not 27, because Palantir Java Format fails on it.
+- SDK: DTOs are records, for example BatchRequest, OutboxRecord, AddAccountRequest. Lombok @Builder is used for requests with optional fields, and Jackson maps records to and from JSON.
+- Tests: plain Java with no framework magic. Lombok @Slf4j provides the loggers.
+
+Gradle (9.3 wrapper): builds and runs everything.
+- Resolves dependencies and runs Spotless. Every Test task depends on spotlessCheck, so a formatting error stops the run before any test starts.
+- Selects suites by JUnit tag: testBeagle, testAdmin and testWm use a fixed includeTags, and only the plain test task reads -Ptags / -PexcludeTags.
+- Writes the HTML reports to build/reports/tests/<task>/.
+
+JUnit 6 (Jupiter): the test engine, and only in src/test.
+- Structure: @Tag (47 uses) groups classes into suites and areas, and @DisplayName (134 uses) gives the report readable names.
+- Data-driven tests: @ParameterizedTest (67 uses) with @MethodSource, @CsvSource or @ValueSource, so each node, BIC or case is its own row.
+- Parallel runs: junit-platform.properties runs classes and methods concurrently. @ResourceLock (14 uses) serialises the tests that share a resource, such as the SU signer's nonce or an on-chain list.
+- Lifecycle: @BeforeAll for shared read-only setup, @AfterEach to restore state, and @ExtendWith(SharedSuAccount.Resolver.class) for the one on-chain test account per run.
+
+REST Assured 5.5: the HTTP layer, and only in the SDK. Tests never call given() themselves.
+- BaseApiClient.requestSpec() sets the base URI, JSON content type, Bearer token, logging filter and the 10 s connect / 30 s read timeouts.
+- Its helpers (get, post, getWithQueryParams, getWithPathParams, putWithPathParams) send the request. Each dApp client exposes one method per endpoint built on them.
+- restAssuredConfig() is where TLS is added: TLSv1.3 and mTLS for Beagle, a trust store for Admin. AdminClient raises the read timeout to 60 s because its write calls wait for the transaction receipt.
+- OAuth2TokenManager also uses REST Assured to fetch and cache Keycloak client-credentials tokens.
+
+AssertJ 3.26: every check.
+- SDK: ApiResponseAssert extends AbstractAssert<…, Response> adds hasStatusCode, hasJsonPath and hasResponseTimeLessThan. It also has is2xxSuccessful and is4xxClientError, but the rules discourage those range checks.
+- Tests: assertThat(...) with .as(...) on nearly every check (252 and 232 uses), so each failure names the call, the node and what was expected. assertSoftly (26 uses) reports all independent per-node failures in one go. Awaitility's await().untilAsserted(...) wraps AssertJ checks to poll for async results, such as a Beagle batch reaching COMPLETED.
+
+SLF4J / Logback: logging, using SLF4J as the API and Logback as the implementation.
+- SDK: Slf4jLoggingFilter is a REST Assured filter that every client inherits. It logs one INFO line per call (method, URI, status, time), the request and response bodies at ERROR for 4xx/5xx, and the bodies at DEBUG otherwise. It never logs headers, so tokens stay out of the logs.
+- Tests: @Slf4j (5 files; 2 still use LoggerFactory directly) logs what a reader needs later, such as the address of the account a run registered.
+- logback-test.xml sends logs to the console and to build/test-results/logs/test-<timestamp>.log, at INFO by default.
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+How a call flows
+
+Test method (JUnit: @Tag, @ParameterizedTest, @ResourceLock)
+  → Test base (CoreConfig, OAuth2TokenManager token, builds the client)
+    → AdminClient / BeagleClient (one method per endpoint)
+      → BaseApiClient (REST Assured spec, timeouts, TLS, Slf4jLoggingFilter)
+  ← raw Response or DTO record
+→ ApiResponseAssert status check + AssertJ field checks (.as, assertSoftly, Awaitility)
+
+Other supporting tools: SmallRye Config (CoreConfig, which reads microprofile-config.properties and environment variable overrides), Jackson (DTO JSON), Awaitility (polling), Lombok, and Spotless (formatting). WireMock is declared in build.gradle but not used.
+
+AGENTS.md's repository map shows core/ as one flat folder, but the code puts those classes in subpackages: core/assertions, core/auth, core/config and core/utils. Do you want me to correct the map and list the mismatch in Known Deviations?
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+AdminClient does ?
+
+In short: one new method that sends the codes and returns the raw response.
+
+private static final String PAYMENT_UTILITY_CANCELLATION_CODES_URL = "/payment-utility/set-cancellation-codes";
+
+/** POST the Payment Utility cancellation codes to store on-chain (replaces the whole list). */
+public Response setCancellationCodes(List<String> codes) {
+    return post(basePath + PAYMENT_UTILITY_CANCELLATION_CODES_URL, codes);
+}
+
+- It POSTs the list to <admin.base-path>/payment-utility/set-cancellation-codes. The base path, token, TLS, logging and 60 s read timeout are already set up.
+- It returns the raw Response and checks nothing. Like the rest of AdminClient today, it has no DTO yet. The test checks the 200, the receipt status of 0x1 and the transaction hash.
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+Authentication: Keycloak tokens
+The Admin endpoints need a bearer token from Keycloak with the right realm role (address-directory.read for the SU lookup).
+
+admin.keycloak.<issuer>.<realm>.token-url              # the realm's token endpoint
+admin.keycloak.<issuer>.<realm>.client-id              # client WITH the realm's API roles
+admin.keycloak.<issuer>.<realm>.client-secret
+admin.keycloak.<issuer>.<realm>.no-role.client-id      # optional client WITHOUT the roles (403 test)
+admin.keycloak.<issuer>.<realm>.no-role.client-secret
+
+Issuer: the Keycloak a node gets its tokens from. Every node uses partior unless admin.node.<node>.token-issuer names another. A node with its own Keycloak needs only that key plus its own admin.keycloak.<issuer>.<realm>.* block.
+Realm: the suite uses admin (AdminTestBase.ADMIN_REALM).
+The client secret is never committed. Set ADMIN_KEYCLOAK_PARTIOR_ADMIN_CLIENT_SECRET before running.
+
+How a token is obtained
+
+AdminTestBase.token(node, realm) builds the realm prefix admin.keycloak.<issuer>.<realm> and reads token-url, client-id and client-secret under it.
+If any is missing it fails with No client configured under admin.keycloak.partior.admin. Are its token-url, client-id and client-secret set? A missing secret shows up as this message, not as a confusing 401.
+OAuth2TokenManager.getAccessToken(...) posts a client_credentials request to Keycloak.
+Cache: one token per clientId@tokenUrl, reused until 30 s before it expires (expires_in; 60 s when Keycloak doesn't send it). The cache is a ConcurrentHashMap, shared by parallel tests.
+Fail fast: if Keycloak doesn't return 200 with an access_token, it throws IllegalStateException with Keycloak's status and body, e.g. No access token for clientId partior-cli from <url>: HTTP 401 {"error":"unauthorized_client",…}. It used to return a fake token, which hid configuration errors behind 401s. This is shared core code and affects every suite.
+tokenWithoutRoles(node, realm) does the same for the .no-role client with the realm's token-url, and returns Optional.empty() when that client isn't configured, so the 403 test skips instead of failing.
+>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>> REALM
+A realm is a Keycloak term: a separate security space inside one Keycloak server. Each realm has its own users, clients (applications), roles and signing keys. A token issued in one realm is only valid for services that trust that realm.
+
+In this repo:
+- The Admin APIs take tokens from the admin realm. That's what ADMIN_REALM = "admin" in AdminTestBase refers to.
+- Its token URL contains the realm name: http://keycloak.ptr1.goquorum.unified.k8s/realms/admin/protocol/openid-connect/token (microprofile-config.properties:62).
+- Config keys are grouped by issuer and realm: admin.keycloak.<issuer>.<realm>.*. For example, admin.keycloak.partior.admin.client-id=partior-cli is the partior-cli client in the admin realm of the partior Keycloak.
+- Inside the realm, partior-cli holds the API roles (such as settlement-utility.* and payment-utility.write). The optional no-role client is in the same realm but has none of those roles. That's how the 403 tests get a valid token that isn't authorised.
+
+So token(node, ADMIN_REALM) means: get a client-credentials token for this node from its Keycloak's admin realm.
